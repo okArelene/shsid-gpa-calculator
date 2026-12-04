@@ -46,6 +46,24 @@
   ];
 
   const US_UNWEIGHTED_GRADE_POINTS = {
+    "A+": 4,
+    A: 4,
+    "A/A+": 4,
+    "A-": 3.7,
+    "B+": 3.4,
+    B: 3,
+    "B-": 2.7,
+    "C+": 2.4,
+    C: 2,
+    "C/C-": 2,
+    "C-": 1.7,
+    "D+": 1.4,
+    D: 1,
+    "D-": 0.7,
+    F: 0
+  };
+
+  const UC_GRADE_POINTS = {
     A: 4,
     B: 3,
     C: 2,
@@ -767,8 +785,13 @@
   }
 
   function getUnweightedGradePoint(scorePair) {
+    const letterName = scorePair?.letterName?.trim().toUpperCase();
+    return US_UNWEIGHTED_GRADE_POINTS[letterName] ?? 0;
+  }
+
+  function getUCGradePoint(scorePair) {
     const letterBucket = scorePair?.letterName?.trim().charAt(0).toUpperCase();
-    return US_UNWEIGHTED_GRADE_POINTS[letterBucket] ?? 0;
+    return UC_GRADE_POINTS[letterBucket] ?? 0;
   }
 
   function computeSubjectUnweightedGPA(subjectInput, selected) {
@@ -874,7 +897,7 @@
         const scorePair = selectedScore(currentSubject, inputs[subjectIndex]);
         if (!scorePair || !isSubjectUCEligible(currentSubject, nameChoices[subjectIndex])) return;
 
-        const gradePoints = getUnweightedGradePoint(scorePair);
+        const gradePoints = getUCGradePoint(scorePair);
         const levelValue = selectedLevel(currentSubject, inputs[subjectIndex]);
         basePoints += gradePoints;
         semesterCount += 1;
@@ -939,6 +962,7 @@
     computeUCGPA,
     isSubjectUCEligible,
     getUnweightedGradePoint,
+    getUCGradePoint,
     selectedLevel,
     selectedCredit,
     selectedScore,

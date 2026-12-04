@@ -62,7 +62,7 @@ test("method section documents local credits and both UC resources", () => {
   assert.match(pageHtml, /changed midyear/);
   assert.match(pageHtml, /Enter the reported grade from 1–7/);
   assert.match(pageHtml, /unbased/);
-  assert.match(pageHtml, /removes plus and minus modifiers/);
+  assert.match(pageHtml, /A− = 3\.7, B\+ = 3\.4/);
   assert.match(pageHtml, /up to 8 honors points/);
   assert.match(pageHtml, /freshman-admission-discipline/);
   assert.match(pageHtml, /gpa-requirement\.html/);
@@ -220,13 +220,22 @@ test("grade 10 all top scores at first level matches level offsets", () => {
   assert.equal(calculator.formatGPA(result), "4.000");
 });
 
-test("unweighted GPA uses US A/B/C/D/F grade buckets", () => {
+test("unweighted GPA uses the full plus and minus letter-grade scale", () => {
   assert.equal(calculator.US_UNWEIGHTED_GRADE_POINTS.A, 4);
-  assert.equal(calculator.getUnweightedGradePoint({ letterName: "A-" }), 4);
-  assert.equal(calculator.getUnweightedGradePoint({ letterName: "B+" }), 3);
+  assert.equal(calculator.getUnweightedGradePoint({ letterName: "A-" }), 3.7);
+  assert.equal(calculator.getUnweightedGradePoint({ letterName: "B+" }), 3.4);
+  assert.equal(calculator.getUnweightedGradePoint({ letterName: "B-" }), 2.7);
+  assert.equal(calculator.getUnweightedGradePoint({ letterName: "C+" }), 2.4);
   assert.equal(calculator.getUnweightedGradePoint({ letterName: "C/C-" }), 2);
+  assert.equal(calculator.getUnweightedGradePoint({ letterName: "C-" }), 1.7);
   assert.equal(calculator.getUnweightedGradePoint({ letterName: "D" }), 1);
   assert.equal(calculator.getUnweightedGradePoint({ letterName: "F" }), 0);
+});
+
+test("UC GPA still ignores plus and minus modifiers", () => {
+  assert.equal(calculator.getUCGradePoint({ letterName: "A-" }), 4);
+  assert.equal(calculator.getUCGradePoint({ letterName: "B+" }), 3);
+  assert.equal(calculator.getUCGradePoint({ letterName: "C/C-" }), 2);
 });
 
 test("unweighted GPA counts visible courses equally", () => {
@@ -235,7 +244,7 @@ test("unweighted GPA counts visible courses equally", () => {
   inputs[0] = { levelIndex: 0, scoreIndex: 7 };
   inputs[1] = { levelIndex: 0, scoreIndex: 5 };
   inputs[2] = { levelIndex: 0, scoreIndex: 2 };
-  assert.equal(calculator.formatGPA(calculator.computeUnweightedGPA(preset, inputs)), "1.286");
+  assert.equal(calculator.formatGPA(calculator.computeUnweightedGPA(preset, inputs)), "1.400");
 });
 
 test("IB ToK and EE use the combined matrix as one half-credit group", () => {
@@ -406,7 +415,7 @@ test("cumulative GPA is the arithmetic mean of entered semester GPAs", () => {
   assert.deepEqual(totals.semesterResults.map((semester) => semester.label), ["G9 S1", "G10 S2"]);
   assert.deepEqual(
     totals.semesterResults.map((semester) => calculator.formatGPA(semester.unweightedGPA)),
-    ["4.000", "3.000"]
+    ["4.000", "3.400"]
   );
 });
 
