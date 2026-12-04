@@ -2,10 +2,10 @@
   "use strict";
 
   const CATALOG_META = {
-    id: "shsid-original-rules-2024",
+    id: "shsid-class-of-2027-credits",
     title: "SHSID GPA rules",
-    version: "Original calculator credit table",
-    note: "Credits and level offsets are kept from the original SHSID calculator in this project. The unverified values from GPA Calculator 3 are intentionally not used."
+    version: "Class of 2027 credit reference",
+    note: "Non-IB credits follow the official Class of 2027 reference. Grade 9 Limit 1, CAS, PE, and public electives are excluded because they do not count toward GPA."
   };
 
   const DEFAULT_SCORES = [
@@ -61,7 +61,8 @@
     return {
       compact,
       regular,
-      ...(typeof options.ucEligible === "boolean" ? { ucEligible: options.ucEligible } : {})
+      ...(typeof options.ucEligible === "boolean" ? { ucEligible: options.ucEligible } : {}),
+      ...(Number.isFinite(options.credit) ? { credit: options.credit } : {})
     };
   }
 
@@ -170,91 +171,134 @@
       label("Economics"),
       label("Geography"),
       label("ITCS", "Computer Science"),
-      label("Music"),
+      label("Music", "Music Appreciation"),
       label("VA", "Visual Arts"),
       label("Drama")
     ];
 
     const g11Math = defaultOther("Math", 6, { hasSP: false, hasH: true, hasAL: true, hasAP: true });
     const g11English = defaultEnglish(6, true);
-    const module2Options = [label("Biology"), label("Chemistry"), label("Physics")];
-    const module3Options = [
-      label("US Overview"),
-      label("Human Geo", "Human Geography"),
-      label("Chi History", "Chinese History"),
-      label("West Civ", "Western Civilization"),
+    const g11Module1Options = [label("Biology"), label("Chemistry"), label("Physics")];
+    const g11Module2Options = [
+      label("A-L Adv Math", "A-Level Advanced Math", { credit: 4.5 }),
+      label("A-L Economics", "A-Level Economics", { credit: 4.5 }),
+      label("Geography", "Geography", { credit: 4.5 }),
+      label("ITCS", "Computer Science", { credit: 4.5 }),
+      label("Economics", "Economics", { credit: 4.5 }),
+      label("History", "History", { credit: 4.5 }),
       label("Psychology"),
-      label("ITCS", "Computer Science"),
-      label("Art"),
-      label("US History"),
-      label("World H", "World History"),
-      label("Economics"),
-      label("Art History")
+      label("Music", "Music", { credit: 4.5 }),
+      label("VA", "Visual Arts", { credit: 4.5 })
     ];
-    const module4Options = [
-      label("Env. Eng.", "Environmental Engineering"),
-      label("Philosophy"),
-      label("Writing", "Creative Writing"),
-      label("Business", "Business Management"),
-      label("Computer", "Computer Skills", { ucEligible: false }),
-      label("Law", "Introduction to Law"),
-      label("Psychology"),
-      label("French"),
-      label("Spanish"),
-      label("Japanese"),
-      label("Music", "Music Theory")
+    const g11Module3Options = [
+      label("Computer", "Computer Skills", { credit: 3, ucEligible: false }),
+      label("Business", "Business Management", { credit: 3 }),
+      label("Language", "World Language", { credit: 3 })
     ];
-    const module5Options = [
-      label("Opera", "Opera Singing"),
-      label("Singing", "Acappella"),
-      label("Acting", "Applied Acting"),
-      label("Arts 1"),
-      label("French"),
-      label("Spanish"),
-      label("Japanese"),
-      label("Economics"),
-      label("Env. Sci", "Environmental Science")
+    const g11Module4Options = [
+      label("Env. Sci", "Environmental Science", { credit: 6 })
     ];
-    const module45Options = module4Options.concat(module5Options);
-    const g11M1 = defaultOther("Science module", 6, {
-      alternateNames: module2Options,
+    const g11Module34Options = g11Module3Options.concat(g11Module4Options);
+    const g11M1 = defaultOther("Module 1", 6, {
+      alternateNames: g11Module1Options,
       hasSP: true,
       hasH: true,
       hasAL: true,
       hasAP: true
     });
-    const g11M2 = defaultOther("Humanities module", 4.5, {
-      alternateNames: module3Options,
+    const g11M2 = defaultOther("Module 2", 4.5, {
+      alternateNames: g11Module2Options,
       hasSP: true,
       hasH: true,
-      hasAL: false,
+      hasAL: true,
       hasAP: true
     });
     const g11Chinese = defaultChinese(3, "V–VII/VIII", false);
-    const g11M34 = defaultOther("Elective module", 3, {
-      alternateNames: module45Options,
+    const g11M34 = defaultOther("Module 3/4", 3, {
+      alternateNames: g11Module34Options,
       hasSP: true,
       hasH: true,
       hasAL: true,
-      hasAP: true,
-      alCustomWeight: 6,
-      apCustomWeight: 4.5
+      hasAP: true
     });
-    const g11M3 = defaultOther("Elective module 1", 3, {
-      alternateNames: module4Options,
+    const g11M3 = defaultOther("Module 3", 3, {
+      alternateNames: g11Module3Options,
       hasSP: true,
       hasH: true,
       hasAL: false,
       hasAP: false
     });
-    const g11M4 = defaultOther("Elective module 2", 3, {
-      alternateNames: module5Options,
+    const g11M4 = defaultOther("Module 4", 6, {
+      alternateNames: g11Module4Options,
       hasSP: true,
       hasH: true,
       hasAL: true,
-      hasAP: true,
-      alCustomWeight: 6,
-      apCustomWeight: 4.5
+      hasAP: true
+    });
+
+    const g12Math = defaultOther("Math", 6, { hasSP: false, hasH: true, hasAL: true, hasAP: true });
+    const g12English = defaultEnglish(6, true);
+    const g12Module1Options = [
+      label("Biology"),
+      label("Chemistry"),
+      label("Physics"),
+      label("Env. Sci", "Environmental Science")
+    ];
+    const g12Module2Options = [
+      label("A-L Adv Math", "A-Level Advanced Math", { credit: 4.5 }),
+      label("A-L Economics", "A-Level Economics", { credit: 4.5 }),
+      label("Economics", "Economics", { credit: 4.5 }),
+      label("History", "History", { credit: 4.5 }),
+      label("Business", "Business Management", { credit: 4.5 }),
+      label("Social Foundations", "Social Foundations 25", { credit: 3 }),
+      label("Psychology", "Psychology", { credit: 4.5 }),
+      label("Philosophy", "Philosophy 23", { credit: 3 })
+    ];
+    const g12Module3Options = [
+      label("Writing", "Creative Writing", { credit: 3 }),
+      label("Law", "Law Foundations 21", { credit: 3 }),
+      label("Env. Eng.", "Environmental Engineering", { credit: 3 }),
+      label("Language", "World Language", { credit: 3 })
+    ];
+    const g12Module4Options = [
+      label("Art", "High School Art", { credit: 3 })
+    ];
+    const g12Module34Options = g12Module3Options.concat(g12Module4Options);
+    const g12M1 = defaultOther("Module 1", 6, {
+      alternateNames: g12Module1Options,
+      hasSP: true,
+      hasH: true,
+      hasAL: true,
+      hasAP: true
+    });
+    const g12M2 = defaultOther("Module 2", 4.5, {
+      alternateNames: g12Module2Options,
+      hasSP: true,
+      hasH: true,
+      hasAL: true,
+      hasAP: true
+    });
+    const g12Chinese = defaultChinese(3, "V–VII/VIII", false);
+    const g12M34 = defaultOther("Module 3/4", 3, {
+      alternateNames: g12Module34Options,
+      hasSP: true,
+      hasH: true,
+      hasAL: true,
+      hasAP: true
+    });
+    const g12M3 = defaultOther("Module 3", 3, {
+      alternateNames: g12Module3Options,
+      hasSP: true,
+      hasH: true,
+      hasAL: false,
+      hasAP: false
+    });
+    const g12M4 = defaultOther("Module 4", 3, {
+      alternateNames: g12Module4Options,
+      hasSP: true,
+      hasH: true,
+      hasAL: true,
+      hasAP: true
     });
 
     const ibElectives = [
@@ -279,6 +323,16 @@
       g11M2,
       maxGroup([g11M3, g11M4]),
       g11Chinese
+    ];
+    const g12ScheduleTwoSciences = [g12Math, g12English, g12M1, g12M1, g12M2, g12Chinese];
+    const g12ScheduleOneScienceCombined = [g12Math, g12English, g12M1, g12M2, g12M34, g12Chinese];
+    const g12ScheduleOneScienceTwoElectives = [
+      g12Math,
+      g12English,
+      g12M1,
+      g12M2,
+      maxGroup([g12M3, g12M4]),
+      g12Chinese
     ];
 
     return [
@@ -316,19 +370,19 @@
       preset("stockshsidgrade9", "Grade 9", {
         grade: 9,
         subjectComputeGroups: [
-          defaultEnglish(6.5, false),
+          defaultEnglish(6, false),
           defaultOther("Math", 6, { hasSP: true, hasH: true, hasAL: false, hasAP: false }),
           defaultOther("History", 4, { hasSP: true, hasH: true, hasAL: false, hasAP: false }),
-          defaultOther("Chemistry", 3, { hasSP: true, hasH: true, hasAL: false, hasAP: false }),
+          defaultOther("Chemistry", 4, { hasSP: true, hasH: true, hasAL: false, hasAP: false }),
           defaultChinese(3, "V–VII/VIII", false),
-          defaultOther("Elective", 3, {
+          defaultOther("Limit 2", 4, {
             alternateNames: [label("Biology"), label("Geography"), label("ITCS", "Computer Science")],
             hasSP: false,
             hasH: true,
             hasAL: false,
             hasAP: false
           }),
-          defaultOther("Physics", 3, { hasSP: true, hasH: true, hasAL: false, hasAP: false })
+          defaultOther("Physics", 4, { hasSP: true, hasH: true, hasAL: false, hasAP: false })
         ]
       }),
       preset("stockshsidgrade10", "Grade 10", {
@@ -336,7 +390,7 @@
         subjectComputeGroups: [
           defaultEnglish(6, true),
           defaultChinese(3, "V–VII/VIII", false, true),
-          defaultOther("Math", 5.5, { hasSP: true, hasH: true, hasAL: false, hasAP: true }),
+          defaultOther("Math", 6, { hasSP: true, hasH: true, hasAL: false, hasAP: true }),
           defaultOther("History", 4, { hasSP: true, hasH: true, hasAL: false, hasAP: true, apCustomWeight: 5 }),
           defaultOther("Science 1", 4, { alternateNames: g10ElectivesChoiceMod1, hasSP: false, hasH: true, hasAL: false, hasAP: false }),
           defaultOther("Science 2", 4, { alternateNames: g10ElectivesChoiceMod1, hasSP: false, hasH: true, hasAL: false, hasAP: false }),
@@ -393,19 +447,19 @@
         grade: 12,
         track: "ap-a-level",
         subtitle: "AP/A-Level · 2× M1 + 1× M2",
-        subjectComputeGroups: apScheduleTwoSciences
+        subjectComputeGroups: g12ScheduleTwoSciences
       }),
       preset("stockshsidgrade12-1m2-1m3-1m45", "Grade 12", {
         grade: 12,
         track: "ap-a-level",
         subtitle: "AP/A-Level · 1× M1 + M2 + M3/4",
-        subjectComputeGroups: apScheduleOneScienceCombined
+        subjectComputeGroups: g12ScheduleOneScienceCombined
       }),
       preset("stockshsidgrade12-1m2-1m3-1m4-1m5", "Grade 12", {
         grade: 12,
         track: "ap-a-level",
         subtitle: "AP/A-Level · 1× M1 + M2 + M3 + M4",
-        subjectComputeGroups: apScheduleOneScienceTwoElectives
+        subjectComputeGroups: g12ScheduleOneScienceTwoElectives
       }),
       preset("stockshsidgrade12-ibee", "Grade 12", {
         grade: 12,
@@ -513,7 +567,8 @@
   function maximumInputsForPreset(currentPreset) {
     const inputs = currentPreset.subjects.map((currentSubject) => ({
       levelIndex: 0,
-      scoreIndex: bestScoreIndex(currentSubject)
+      scoreIndex: bestScoreIndex(currentSubject),
+      choiceIndex: currentSubject.alternateNames ? 0 : -1
     }));
     let subjectIndex = 0;
 
@@ -534,6 +589,20 @@
     return inputs;
   }
 
+  function maximumChoiceIndexes(currentSubject, currentLevel) {
+    if (!currentSubject.alternateNames) return [-1];
+    const uniqueCredits = new Set();
+    return currentSubject.alternateNames.flatMap((_, choiceIndex) => {
+      const credit = selectedCredit(currentSubject, {
+        levelIndex: currentSubject.levels.indexOf(currentLevel),
+        choiceIndex
+      });
+      if (uniqueCredits.has(credit)) return [];
+      uniqueCredits.add(credit);
+      return [choiceIndex];
+    });
+  }
+
   function derivePresetWeightedMaximum(currentPreset) {
     const inputs = maximumInputsForPreset(currentPreset);
     let maximum = null;
@@ -551,9 +620,13 @@
         return;
       }
 
-      currentPreset.subjects[subjectIndex].levels.forEach((_, levelIndex) => {
+      const currentSubject = currentPreset.subjects[subjectIndex];
+      currentSubject.levels.forEach((currentLevel, levelIndex) => {
         inputs[subjectIndex].levelIndex = levelIndex;
-        visitLevelCombination(subjectIndex + 1);
+        maximumChoiceIndexes(currentSubject, currentLevel).forEach((choiceIndex) => {
+          inputs[subjectIndex].choiceIndex = choiceIndex;
+          visitLevelCombination(subjectIndex + 1);
+        });
       });
     }
 
@@ -612,6 +685,13 @@
     return subjectInput.levels[levelIndex] ?? subjectInput.levels[0];
   }
 
+  function selectedCredit(subjectInput, selected = {}) {
+    const levelValue = selectedLevel(subjectInput, selected);
+    const choiceIndex = Number.isInteger(selected.choiceIndex) ? selected.choiceIndex : -1;
+    const chosenName = choiceIndex >= 0 ? subjectInput.alternateNames?.[choiceIndex] : null;
+    return Number.isFinite(chosenName?.credit) ? chosenName.credit : levelValue?.weight ?? 0;
+  }
+
   function selectedScore(subjectInput, selected = {}) {
     return Number.isInteger(selected.scoreIndex) ? subjectInput.scores[selected.scoreIndex] ?? null : null;
   }
@@ -619,7 +699,7 @@
   function computeSubjectGPA(subjectInput, selected = {}) {
     const levelValue = selectedLevel(subjectInput, selected);
     const scorePair = selectedScore(subjectInput, selected);
-    const weight = levelValue?.weight ?? 0;
+    const weight = selectedCredit(subjectInput, selected);
 
     if (!scorePair) {
       return { value: null, weight, weightedValue: 0, selected: false };
@@ -646,7 +726,7 @@
         .map((currentSubject, index) => computeSubjectGPA(currentSubject, inputSlice[index]))
         .filter((result) => result.selected);
       if (candidates.length === 0) {
-        const weight = selectedLevel(group.subjects[0], inputSlice[0])?.weight ?? 0;
+        const weight = selectedCredit(group.subjects[0], inputSlice[0]);
         return { value: null, weight, weightedValue: 0, selected: false };
       }
       return candidates.reduce((best, current) => current.weightedValue > best.weightedValue ? current : best);
@@ -860,6 +940,7 @@
     isSubjectUCEligible,
     getUnweightedGradePoint,
     selectedLevel,
+    selectedCredit,
     selectedScore,
     resolvedSubjectName,
     formatGPA

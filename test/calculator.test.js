@@ -55,6 +55,8 @@ test("Grade 11 and 12 schedule labels use the original module notation", () => {
 });
 
 test("method section documents local credits and both UC resources", () => {
+  assert.match(pageHtml, /Class of 2027 credit reference/);
+  assert.match(pageHtml, /Grade 9 Limit 1, CAS, PE, and public electives are left out/);
   assert.match(pageHtml, /under 55 minutes/);
   assert.match(pageHtml, /55 minutes or longer/);
   assert.match(pageHtml, /changed midyear/);
@@ -86,8 +88,8 @@ test("Chrome base-select keeps its picker icon in the control row", () => {
 test("new sessions default to light theme", () => {
   const state = calculator.createDefaultState();
   assert.equal(state.theme, "light");
-  assert.equal(state.version, 5);
-  assert.equal(calculator.STORAGE_KEY, "shsid-gpa-calculator-v5");
+  assert.equal(state.version, 6);
+  assert.equal(calculator.STORAGE_KEY, "shsid-gpa-calculator-v6");
 });
 
 test("IB subjects use plain 1–7 scores with the former high-band GPA values", () => {
@@ -129,14 +131,24 @@ test("derives stable absolute GPA scale ceilings from the local catalog", () => 
   ]);
   assert.equal(
     calculator.formatGPA(calculator.SHSID_WEIGHTED_PRESET_MAXIMA.stockshsidgrade10.gpa),
-    "4.430"
+    "4.431"
   );
-  for (const preset of calculator.presets.filter(({ grade, track }) => grade >= 11 && track === "ap-a-level")) {
+  for (const preset of calculator.presets.filter(({ grade, track }) => grade === 11 && track === "ap-a-level")) {
     assert.equal(
       calculator.formatGPA(calculator.SHSID_WEIGHTED_PRESET_MAXIMA[preset.id].gpa),
       "4.481",
       `${preset.id} should use the X-free Chinese ceiling`
     );
+  }
+  assert.equal(
+    calculator.formatGPA(calculator.SHSID_WEIGHTED_PRESET_MAXIMA["stockshsidgrade12-2m2-1m3"].gpa),
+    "4.481"
+  );
+  for (const presetId of [
+    "stockshsidgrade12-1m2-1m3-1m45",
+    "stockshsidgrade12-1m2-1m3-1m4-1m5"
+  ]) {
+    assert.equal(calculator.formatGPA(calculator.SHSID_WEIGHTED_PRESET_MAXIMA[presetId].gpa), "4.479");
   }
   assert.equal(
     calculator.formatGPA(calculator.SHSID_WEIGHTED_PRESET_MAXIMA["stockshsidgrade11-ib"].gpa),
@@ -153,7 +165,7 @@ test("derives stable absolute GPA scale ceilings from the local catalog", () => 
 
 test("SHSID weighted maximum follows the selected single or cumulative schedules", () => {
   const state = calculator.createDefaultState();
-  assert.equal(calculator.formatGPA(calculator.shsidWeightedMaximumForState(state)), "4.430");
+  assert.equal(calculator.formatGPA(calculator.shsidWeightedMaximumForState(state)), "4.431");
 
   state.mode = "cumulative";
   state.cumulativeYears = [9, 10, 11, 12].map((grade) => calculator.createYearState(grade));
@@ -238,22 +250,73 @@ test("max subject group contributes only the stronger weighted module", () => {
   const preset = calculator.getPresetById("stockshsidgrade11-1m2-1m3-1m4-1m5");
   const inputs = inputFor(preset, 0, 0);
   inputs[4] = { levelIndex: 2, scoreIndex: 6 };
-  inputs[5] = { levelIndex: 4, scoreIndex: 6 };
-  assert.equal(calculator.formatGPA(calculator.computePresetGPA(preset, inputs)), "0.630");
+  inputs[5] = { levelIndex: 4, scoreIndex: 6, choiceIndex: 0 };
+  assert.equal(calculator.formatGPA(calculator.computePresetGPA(preset, inputs)), "0.800");
 });
 
-test("locks the original Grade 9 and Grade 10 credit table", () => {
+test("locks the official Class of 2027 Grade 9 and Grade 10 credit table", () => {
   const grade9 = calculator.getPresetById("stockshsidgrade9");
   const grade10 = calculator.getPresetById("stockshsidgrade10");
-  assert.deepEqual(grade9.subjects.map((subject) => subject.levels[0].weight), [6.5, 6, 4, 3, 3, 3, 3]);
-  assert.deepEqual(grade10.subjects.map((subject) => subject.levels[0].weight), [6, 3, 5.5, 4, 4, 4, 4]);
+  assert.deepEqual(grade9.subjects.map((subject) => subject.levels[0].weight), [6, 6, 4, 4, 3, 4, 4]);
+  assert.deepEqual(grade10.subjects.map((subject) => subject.levels[0].weight), [6, 3, 6, 4, 4, 4, 4]);
 });
 
-test("locks the original Grade 11 module credit table", () => {
+test("locks the official Grade 11 module credits and course-specific exception", () => {
   const twoScience = calculator.getPresetById("stockshsidgrade11-2m2-1m3");
   const oneScience = calculator.getPresetById("stockshsidgrade11-1m2-1m3-1m45");
+  const splitElectives = calculator.getPresetById("stockshsidgrade11-1m2-1m3-1m4-1m5");
   assert.deepEqual(twoScience.subjects.map((subject) => subject.levels[0].weight), [6, 6, 6, 6, 4.5, 3]);
   assert.deepEqual(oneScience.subjects.map((subject) => subject.levels[0].weight), [6, 6, 6, 4.5, 3, 3]);
+  assert.deepEqual(splitElectives.subjects.map((subject) => subject.levels[0].weight), [6, 6, 6, 4.5, 3, 6, 3]);
+
+  const combinedElective = oneScience.subjects[4];
+  const computerSkills = combinedElective.alternateNames.findIndex(({ regular }) => regular === "Computer Skills");
+  const environmentalScience = combinedElective.alternateNames.findIndex(({ regular }) => regular === "Environmental Science");
+  assert.equal(calculator.selectedCredit(combinedElective, { levelIndex: 4, choiceIndex: computerSkills }), 3);
+  assert.equal(calculator.selectedCredit(combinedElective, { levelIndex: 0, choiceIndex: environmentalScience }), 6);
+});
+
+test("Grade 12 uses its own official non-IB courses and course-specific credits", () => {
+  const preset = calculator.getPresetById("stockshsidgrade12-1m2-1m3-1m45");
+  const module1 = preset.subjects[2];
+  const module2 = preset.subjects[3];
+  const module34 = preset.subjects[4];
+
+  assert.deepEqual(module1.alternateNames.map(({ regular }) => regular), [
+    "Biology", "Chemistry", "Physics", "Environmental Science"
+  ]);
+  assert.deepEqual(module2.alternateNames.map(({ regular }) => regular), [
+    "A-Level Advanced Math",
+    "A-Level Economics",
+    "Economics",
+    "History",
+    "Business Management",
+    "Social Foundations 25",
+    "Psychology",
+    "Philosophy 23"
+  ]);
+  assert.deepEqual(module34.alternateNames.map(({ regular }) => regular), [
+    "Creative Writing",
+    "Law Foundations 21",
+    "Environmental Engineering",
+    "World Language",
+    "High School Art"
+  ]);
+
+  const socialFoundations = module2.alternateNames.findIndex(({ regular }) => regular === "Social Foundations 25");
+  const history = module2.alternateNames.findIndex(({ regular }) => regular === "History");
+  assert.equal(calculator.selectedCredit(module2, { levelIndex: 4, choiceIndex: socialFoundations }), 3);
+  assert.equal(calculator.selectedCredit(module2, { levelIndex: 0, choiceIndex: history }), 4.5);
+});
+
+test("non-GPA Grade 9 and activity courses are absent from calculation presets", () => {
+  const catalogNames = calculator.presets.flatMap((preset) => preset.subjects.flatMap((subject) => [
+    subject.name.regular,
+    ...(subject.alternateNames?.map(({ regular }) => regular) ?? [])
+  ]));
+  for (const excludedName of ["Limit 1", "CAS", "PE", "Public Elective"]) {
+    assert.equal(catalogNames.includes(excludedName), false, `${excludedName} must not enter GPA calculations`);
+  }
 });
 
 test("Grades 10 through 12 never offer Chinese X", () => {
@@ -300,16 +363,16 @@ test("one semester weighted GPA is weighted points divided by course credits", (
   const inputs = blankInputFor(preset);
   inputs[0] = { levelIndex: 4, scoreIndex: 7 }; // English AP: 4.5 × 6
   inputs[1] = { levelIndex: 3, scoreIndex: 6 }; // Chinese IX: 4.0 × 3
-  inputs[2] = { levelIndex: 3, scoreIndex: 6 }; // Math AP: 4.2 × 5.5
+  inputs[2] = { levelIndex: 3, scoreIndex: 6 }; // Math AP: 4.2 × 6
   inputs[3] = { levelIndex: 3, scoreIndex: 5 }; // History AP: 3.9 × 5
   inputs[4] = { levelIndex: 1, scoreIndex: 7 }; // Science H: 4.3 × 4
   inputs[5] = { levelIndex: 0, scoreIndex: 5 }; // Science S: 3.4 × 4
   inputs[6] = { levelIndex: 2, scoreIndex: 6 }; // Elective AP: 4.2 × 4
 
   const totals = calculator.computePresetTotals(preset, inputs);
-  assert.equal(totals.weightedPoints, 129.2);
-  assert.equal(totals.totalWeight, 31.5);
-  assert.equal(calculator.formatGPA(totals.gpa), "4.102");
+  assert.equal(totals.weightedPoints, 131.3);
+  assert.equal(totals.totalWeight, 32);
+  assert.equal(calculator.formatGPA(totals.gpa), "4.103");
 });
 
 test("blank rows are omitted instead of being treated as failing grades", () => {
@@ -336,8 +399,8 @@ test("cumulative GPA is the arithmetic mean of entered semester GPAs", () => {
     { grade: 10, semester: 2, label: "G10 S2", preset: grade10, inputs: grade10Semester2 }
   ]);
 
-  assert.equal(totals.weightedPoints, 36.2);
-  assert.equal(totals.totalWeight, 9.5);
+  assert.equal(totals.weightedPoints, 34.2);
+  assert.equal(totals.totalWeight, 9);
   assert.equal(totals.semesterCount, 2);
   assert.equal(calculator.formatGPA(totals.weightedGPA), "3.700");
   assert.deepEqual(totals.semesterResults.map((semester) => semester.label), ["G9 S1", "G10 S2"]);
@@ -413,6 +476,68 @@ test("v4 IB high and low bands migrate to numeric scores without shifting grades
     migrated.cumulativeYears[0].byPreset[presetId].inputs[0].scoreIndices,
     [4, 4]
   );
+});
+
+test("v5 senior selections migrate to the revised course catalog without remapping IB again", () => {
+  const grade11Id = "stockshsidgrade11-1m2-1m3-1m45";
+  const grade12Id = "stockshsidgrade12-1m2-1m3-1m4-1m5";
+  const grade11 = calculator.getPresetById(grade11Id);
+  const grade12 = calculator.getPresetById(grade12Id);
+  const legacy = calculator.createDefaultState();
+  legacy.version = 5;
+  legacy.singlePresetId = grade11Id;
+  legacy.byPreset[grade11Id].inputs[3].levelIndex = 3; // Old Module 2 AP index.
+  legacy.byPreset[grade11Id].nameChoices[3] = 1; // Human Geography.
+  legacy.byPreset[grade11Id].nameChoices[4] = 4; // Computer Skills.
+
+  const ibId = "stockshsidgrade11-ib";
+  legacy.byPreset[ibId].inputs[0].scoreIndex = 6;
+
+  const year = calculator.createYearState(12);
+  year.presetId = grade12Id;
+  year.byPreset[grade12Id].inputs[3].levelIndices = [3, 3];
+  year.byPreset[grade12Id].nameChoices[4] = 5; // Introduction to Law.
+  legacy.cumulativeYears = [year];
+
+  const migrated = calculator.sanitizeState(legacy);
+  const grade11State = migrated.byPreset[grade11Id];
+  assert.equal(grade11.subjects[3].levels[grade11State.inputs[3].levelIndex].name, "AP");
+  assert.equal(
+    grade11.subjects[3].alternateNames[grade11State.nameChoices[3]].regular,
+    "Geography"
+  );
+  assert.equal(
+    grade11.subjects[4].alternateNames[grade11State.nameChoices[4]].regular,
+    "Computer Skills"
+  );
+  assert.equal(migrated.byPreset[ibId].inputs[0].scoreIndex, 6);
+
+  const grade12State = migrated.cumulativeYears[0].byPreset[grade12Id];
+  assert.deepEqual(grade12State.inputs[3].levelIndices, [4, 4]);
+  assert.equal(
+    grade12.subjects[4].alternateNames[grade12State.nameChoices[4]].regular,
+    "Law Foundations 21"
+  );
+});
+
+test("calculation entries carry selected courses into course-specific credit math", () => {
+  const presetId = "stockshsidgrade12-1m2-1m3-1m45";
+  const preset = calculator.getPresetById(presetId);
+  const state = calculator.createDefaultState();
+  state.singlePresetId = presetId;
+  const presetState = state.byPreset[presetId];
+  const module2Index = 3;
+  const socialFoundations = preset.subjects[module2Index].alternateNames.findIndex(
+    ({ regular }) => regular === "Social Foundations 25"
+  );
+  presetState.nameChoices[module2Index] = socialFoundations;
+  presetState.inputs[module2Index] = { levelIndex: 4, scoreIndex: 7 };
+
+  const [entry] = calculator.calculationEntries(state);
+  assert.equal(entry.inputs[module2Index].choiceIndex, socialFoundations);
+  const totals = calculator.computePresetTotals(preset, entry.inputs);
+  assert.equal(totals.totalWeight, 3);
+  assert.equal(totals.weightedPoints, 13.5);
 });
 
 test("semester-specific levels affect credits, weighted GPA, and UC honors independently", () => {

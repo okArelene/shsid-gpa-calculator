@@ -4,15 +4,78 @@
   const catalog = global.SHSIDCatalog || (typeof require !== "undefined" ? require("./catalog.js") : null);
   if (!catalog) throw new Error("SHSID catalog failed to load.");
 
-  const STORAGE_KEY = "shsid-gpa-calculator-v5";
+  const STORAGE_KEY = "shsid-gpa-calculator-v6";
   const LEGACY_STORAGE_KEYS = [
+    "shsid-gpa-calculator-v5",
     "shsid-gpa-calculator-v4",
     "shsid-gpa-calculator-v3",
     "shsid-gpa-calculator-v2",
     "shsid-gpa-calculator-v1"
   ];
-  const STATE_VERSION = 5;
+  const STATE_VERSION = 6;
   const LEGACY_IB_SCORE_INDEX_MAP = [2, 3, 4, 4, 5, 5, 6, 6];
+  const LEGACY_SENIOR_MODULE_CHOICES = Object.freeze({
+    "Module 1": ["Biology", "Chemistry", "Physics"],
+    "Module 2": [
+      "US Overview",
+      "Human Geography",
+      "Chinese History",
+      "Western Civilization",
+      "Psychology",
+      "Computer Science",
+      "Art",
+      "US History",
+      "World History",
+      "Economics",
+      "Art History"
+    ],
+    "Module 3/4": [
+      "Environmental Engineering",
+      "Philosophy",
+      "Creative Writing",
+      "Business Management",
+      "Computer Skills",
+      "Introduction to Law",
+      "Psychology",
+      "French",
+      "Spanish",
+      "Japanese",
+      "Music Theory",
+      "Opera Singing",
+      "Acappella",
+      "Applied Acting",
+      "Arts 1",
+      "French",
+      "Spanish",
+      "Japanese",
+      "Economics",
+      "Environmental Science"
+    ],
+    "Module 3": [
+      "Environmental Engineering",
+      "Philosophy",
+      "Creative Writing",
+      "Business Management",
+      "Computer Skills",
+      "Introduction to Law",
+      "Psychology",
+      "French",
+      "Spanish",
+      "Japanese",
+      "Music Theory"
+    ],
+    "Module 4": [
+      "Opera Singing",
+      "Acappella",
+      "Applied Acting",
+      "Arts 1",
+      "French",
+      "Spanish",
+      "Japanese",
+      "Economics",
+      "Environmental Science"
+    ]
+  });
   const CUMULATIVE_GRADES = [9, 10, 11, 12];
   const SEMESTERS = [1, 2];
   const COURSE_CATEGORY_ORDER = Object.freeze({
@@ -51,7 +114,8 @@
     formatGPA,
     isSubjectUCEligible,
     resolvedSubjectName,
-    selectedLevel
+    selectedLevel,
+    selectedCredit
   } = catalog;
 
   function getPresetById(id) {
@@ -87,12 +151,20 @@
     };
   }
 
-  function validLevelIndex(currentPreset, currentSubject, value) {
-    if (Number.isInteger(value) && value >= 0 && value < currentSubject.levels.length) return value;
+  function validLevelIndex(currentPreset, currentSubject, value, sourceVersion = STATE_VERSION) {
+    const migratedValue = sourceVersion < 6
+      && [11, 12].includes(currentPreset.grade)
+      && currentSubject.name.regular === "Module 2"
+      && value === 3
+      ? 4
+      : value;
+    if (Number.isInteger(migratedValue) && migratedValue >= 0 && migratedValue < currentSubject.levels.length) {
+      return migratedValue;
+    }
     const lastLevelIndex = currentSubject.levels.length - 1;
     const isRemovedChineseX = [11, 12].includes(currentPreset.grade)
       && currentSubject.name.regular === "Chinese"
-      && value === currentSubject.levels.length
+      && migratedValue === currentSubject.levels.length
       && currentSubject.levels[lastLevelIndex]?.name === "IX";
     return isRemovedChineseX ? lastLevelIndex : 0;
   }
@@ -102,7 +174,7 @@
   }
 
   function sanitizedScoreIndex(currentSubject, value, sourceVersion = STATE_VERSION) {
-    const migratedValue = sourceVersion < STATE_VERSION
+    const migratedValue = sourceVersion < 5
       && currentSubject.scores === IB_SCORES
       && Number.isInteger(value)
       ? LEGACY_IB_SCORE_INDEX_MAP[value]
@@ -115,18 +187,62 @@
     return Number.isInteger(value) && value >= -1 && value < choiceCount ? value : -1;
   }
 
+  function legacySeniorChoiceName(grade, moduleName, legacyName) {
+    if (moduleName === "Module 1") return legacyName;
+    if (moduleName === "Module 2") {
+      if (legacyName === "Economics" || legacyName === "Psychology") return legacyName;
+      if (grade === 11 && legacyName === "Computer Science") return legacyName;
+      if (grade === 11 && legacyName === "Human Geography") return "Geography";
+      if (grade === 11 && ["Art", "Art History"].includes(legacyName)) return "Visual Arts";
+      if (["US Overview", "Chinese History", "Western Civilization", "US History", "World History"].includes(legacyName)) {
+        return "History";
+      }
+      return null;
+    }
+
+    if (["French", "Spanish", "Japanese"].includes(legacyName)) return "World Language";
+    if (grade === 11) {
+      return ["Business Management", "Computer Skills", "Environmental Science"].includes(legacyName)
+        ? legacyName
+        : null;
+    }
+    if (legacyName === "Introduction to Law") return "Law Foundations 21";
+    if (legacyName === "Arts 1") return "High School Art";
+    return ["Creative Writing", "Environmental Engineering"].includes(legacyName)
+      ? legacyName
+      : null;
+  }
+
+  function sanitizedNameChoice(currentPreset, currentSubject, value, sourceVersion = STATE_VERSION) {
+    if (sourceVersion >= 6 || ![11, 12].includes(currentPreset.grade)) {
+      return validNameChoice(currentSubject, value);
+    }
+    if (value === -1) return -1;
+    const moduleName = currentSubject.name.regular;
+    const legacyName = LEGACY_SENIOR_MODULE_CHOICES[moduleName]?.[value];
+    if (!legacyName) return validNameChoice(currentSubject, value);
+    const migratedName = legacySeniorChoiceName(currentPreset.grade, moduleName, legacyName);
+    if (!migratedName) return -1;
+    return currentSubject.alternateNames?.findIndex(({ regular }) => regular === migratedName) ?? -1;
+  }
+
   function sanitizeSinglePresetState(currentPreset, candidate, sourceVersion = STATE_VERSION) {
     if (!candidate || typeof candidate !== "object") return createSinglePresetState(currentPreset);
     return {
       inputs: currentPreset.subjects.map((currentSubject, subjectIndex) => {
         const saved = candidate.inputs?.[subjectIndex] ?? {};
         return {
-          levelIndex: validLevelIndex(currentPreset, currentSubject, saved.levelIndex),
+          levelIndex: validLevelIndex(currentPreset, currentSubject, saved.levelIndex, sourceVersion),
           scoreIndex: sanitizedScoreIndex(currentSubject, saved.scoreIndex, sourceVersion)
         };
       }),
       nameChoices: currentPreset.subjects.map((currentSubject, subjectIndex) => (
-        validNameChoice(currentSubject, candidate.nameChoices?.[subjectIndex])
+        sanitizedNameChoice(
+          currentPreset,
+          currentSubject,
+          candidate.nameChoices?.[subjectIndex],
+          sourceVersion
+        )
       ))
     };
   }
@@ -142,12 +258,18 @@
         const savedLevels = Array.isArray(saved.levelIndices)
           ? saved.levelIndices
           : [saved.levelIndex, saved.levelIndex];
-        const primaryLevelIndex = validLevelIndex(currentPreset, currentSubject, savedLevels[0]);
+        const primaryLevelIndex = validLevelIndex(
+          currentPreset,
+          currentSubject,
+          savedLevels[0],
+          sourceVersion
+        );
         const levelIndices = SEMESTERS.map((_, semesterIndex) => (
           validLevelIndex(
             currentPreset,
             currentSubject,
-            savedLevels[semesterIndex] ?? primaryLevelIndex
+            savedLevels[semesterIndex] ?? primaryLevelIndex,
+            sourceVersion
           )
         ));
         return {
@@ -160,7 +282,12 @@
         };
       }),
       nameChoices: currentPreset.subjects.map((currentSubject, subjectIndex) => (
-        validNameChoice(currentSubject, candidate.nameChoices?.[subjectIndex])
+        sanitizedNameChoice(
+          currentPreset,
+          currentSubject,
+          candidate.nameChoices?.[subjectIndex],
+          sourceVersion
+        )
       ))
     };
   }
@@ -295,9 +422,10 @@
   }
 
   function semesterInputs(presetState, semesterIndex) {
-    return presetState.inputs.map((input) => ({
+    return presetState.inputs.map((input, subjectIndex) => ({
       levelIndex: input.levelIndices?.[semesterIndex] ?? input.levelIndex ?? 0,
-      scoreIndex: input.scoreIndices[semesterIndex]
+      scoreIndex: input.scoreIndices[semesterIndex],
+      choiceIndex: presetState.nameChoices[subjectIndex]
     }));
   }
 
@@ -310,7 +438,10 @@
         semester: 1,
         label: "Current semester",
         preset: currentPreset,
-        inputs: presetState.inputs,
+        inputs: presetState.inputs.map((input, subjectIndex) => ({
+          ...input,
+          choiceIndex: presetState.nameChoices[subjectIndex]
+        })),
         nameChoices: presetState.nameChoices
       }];
     }
@@ -526,10 +657,13 @@
 
   function renderCourseMeta(currentSubject, presetState, subjectIndex, yearGrade, cumulative = false) {
     const selectedInput = presetState.inputs[subjectIndex];
-    const levelValues = cumulative
-      ? selectedCumulativeLevels(currentSubject, selectedInput)
-      : [selectedLevel(currentSubject, selectedInput)];
-    const weights = levelValues.map((levelValue) => levelValue?.weight ?? 0);
+    const choiceIndex = presetState.nameChoices[subjectIndex];
+    const weights = cumulative
+      ? SEMESTERS.map((_, semesterIndex) => selectedCredit(currentSubject, {
+        levelIndex: cumulativeLevelIndex(selectedInput, semesterIndex),
+        choiceIndex
+      }))
+      : [selectedCredit(currentSubject, { ...selectedInput, choiceIndex })];
     const creditLabel = cumulative && weights[0] !== weights[1]
       ? `S1 ${weights[0]} cr · S2 ${weights[1]} cr`
       : `${weights[0]} credits`;
